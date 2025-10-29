@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Space Transform Shooter — Transformasi Geometri</title>
+  <style>
+    :root{
+      --bg:#0b1020; --bg2:#0f1530; --fg:#eaf2ff; --accent:#49d1ff; --gold:#f8c24e; --danger:#ff5d73; --ok:#69f0ae;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",sans-serif; color:var(--fg); background: radial-gradient(1200px 800px at 20% -10%, #1a2150 0%, rgba(26,33,80,0) 60%),
+            radial-gradient(1000px 700px at 110% 10%, #16204a 0%, rgba(22,32,74,0) 60%),
+            linear-gradient(180deg, var(--bg), var(--bg2));}
+    header{display:flex; gap:16px; align-items:center; padding:14px 18px; background:rgba(255,255,255,0.03); border-bottom:1px solid rgba(255,255,255,0.08); position:sticky; top:0; backdrop-filter: blur(6px)}
+    header h1{font-size:18px; margin:0; letter-spacing:.3px}
+    .badge{padding:4px 8px; border:1px solid rgba(255,255,255,.15); border-radius:999px; font-size:12px; opacity:.9}
+
+    main{display:grid; grid-template-columns: minmax(320px, 720px) minmax(300px, 520px); gap:14px; padding:14px;}
+    .stack{display:flex; flex-direction:column; gap:12px}
+
+    .panel{background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:12px; box-shadow: 0 10px 30px rgba(0,0,0,.25)}
+    .panel h2{font-size:14px; opacity:.9; margin:0 0 8px 0; letter-spacing:.4px}
+
+    #gameWrap{position:relative; overflow:hidden; border-radius:16px}
+    canvas{display:block; width:100%; height:auto; background: radial-gradient(800px 600px at 50% 40%, rgba(73,209,255,.08), rgba(73,209,255,0) 60%),
+            url('https://cdn.pixabay.com/photo/2013/07/12/18/39/stars-153477_1280.png'); background-size:cover}
+
+    .hud{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .pill{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); font-size:13px}
+    .pill b{color:var(--gold)}
+
+    button{cursor:pointer; border:1px solid rgba(255,255,255,.2); color:var(--fg); background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border-radius:12px; padding:10px 14px; font-weight:600}
+    button.primary{border-color: rgba(73,209,255,.7); box-shadow:0 0 0 3px rgba(73,209,255,.15) inset;}
+
+    .modal{position:absolute; inset:0; background:rgba(9,12,24,.65); display:none; align-items:center; justify-content:center; padding:18px}
+    .modal.active{display:flex}
+    .card{width:min(680px, 96vw); background:#121b36; border:1px solid rgba(255,255,255,.12); border-radius:18px; padding:16px; box-shadow:0 20px 40px rgba(0,0,0,.45)}
+    .card h3{margin:0 0 8px 0}
+    .q-meta{display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13px; opacity:.9}
+    .options{display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:10px}
+    .opt{padding:10px; border-radius:12px; background:#0e1630; border:1px solid rgba(255,255,255,.12)}
+    .opt input{margin-right:8px}
+    .opt label{cursor:pointer; display:block}
+    .timerbar{height:8px; background:linear-gradient(90deg, var(--ok), var(--gold)); border-radius:8px; width:100%; transform-origin:left;}
+    .timerwrap{width:100%; background:rgba(255,255,255,.08); border-radius:8px; overflow:hidden; margin:10px 0}
+    .hint{font-size:13px; opacity:.85}
+    .good{color:var(--ok)}
+    .bad{color:var(--danger)}
+
+    .rightCol{display:flex; flex-direction:column; gap:12px}
+    .mini{font-size:12px; opacity:.85}
+    iframe{width:100%; height:520px; border-radius:14px; border:1px solid rgba(255,255,255,.12)}
+
+    @media (max-width: 980px){
+      main{grid-template-columns: 1fr}
+      iframe{height:420px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚀 Space Transform Shooter</h1>
+    <span class="badge">Topik: Transformasi Geometri (Kelas 10)</span>
+    <span class="badge">Gunakan GeoGebra di sisi kanan untuk bantu hitung 💡</span>
+  </header>
+
+  <main>
+    <section id="gameCol" class="stack">
+      <div class="panel">
+        <div class="hud">
+          <div class="pill">❤️ Nyawa: <b id="lives">3</b></div>
+          <div class="pill">⭐ Skor: <b id="score">0</b></div>
+          <div class="pill">📘 Soal: <b id="progress">0/10</b></div>
+          <div class="pill">⌛ Waktu Soal: <b id="qtime">—</b></div>
+          <div style="flex:1"></div>
+          <button id="startBtn" class="primary">Mulai / Reset (Spasi = Tembak, ← ↑ → ↓ = Gerak)</button>
+        </div>
+      </div>
+
+      <div id="gameWrap" class="panel">
+        <canvas id="game" width="720" height="420" aria-label="bidang permainan"></canvas>
+
+        <div id="quizModal" class="modal" aria-modal="true" role="dialog">
+          <div class="card">
+            <h3>🎯 Kalahkan Monster dengan Menjawab Soal!</h3>
+            <div class="q-meta">
+              <span>Jenis: <b id="qType">—</b></span>
+              <span>|</span>
+              <span>Target monster #<b id="qMonster">—</b></span>
+              <div style="flex:1"></div>
+              <span>Sisa waktu: <b id="qTicker">60</b> dtk</span>
+            </div>
+            <div class="timerwrap"><div id="timerbar" class="timerbar"></div></div>
+            <p id="qText">—</p>
+            <div class="options" id="qOptions"></div>
+            <p class="hint">💡 Gunakan panel <b>GeoGebra</b> di kanan untuk memetakan titik/bangun.</p>
+            <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:10px">
+              <button id="submitAns" class="primary">Kunci Jawaban</button>
+            </div>
+            <p id="qFeedback" class="mini"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel mini">
+        <b>Aturan:</b> Monster hanya bisa dikalahkan dengan <i>tembakan pengetahuan</i>—setiap peluru yang kena akan memunculkan soal transformasi geometri. Kamu punya <b>1 menit</b> per soal. Jika waktu habis, <span class="bad">nyawa berkurang 1</span>. Jawaban benar → monster musnah dan skor +100.
+      </div>
+    </section>
+
+    <aside class="rightCol">
+      <div class="panel">
+        <h2>🧮 GeoGebra (bantuan visual)</h2>
+        <p class="mini">Gunakan kanvas ini untuk menghitung koordinat hasil transformasi.</p>
+        <iframe title="GeoGebra Classic" src="https://www.geogebra.org/classic?cmds=0&toolbar=1&algebraInput=1&lang=id"></iframe>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+  // ===== Utility =====
+  const randInt = (a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+  const choice = arr => arr[Math.floor(Math.random()*arr.length)];
+  const shuffle = arr => arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+
+  // ===== Game State =====
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  let keys = {}; // pressed keys
+  let bullets = [];
+  let monsters = [];
+  let ship;
+  let running = false;
+  const TOTAL_QUESTIONS = 10; let lives = 3, score = 0, solved = 0;
+
+  let pendingQuiz = null; // {monsterId, monsterRef}
+  let quizTimer = null, quizTickLeft = 180, quizActive = false;
+
+  // HUD elements
+  const elLives = document.getElementById('lives');
+  const elScore = document.getElementById('score');
+  const elProgress = document.getElementById('progress');
+  const elQTime = document.getElementById('qtime');
+
+  // Modal elements
+  const modal = document.getElementById('quizModal');
+  const qType = document.getElementById('qType');
+  const qText = document.getElementById('qText');
+  const qOptions = document.getElementById('qOptions');
+  const qTicker = document.getElementById('qTicker');
+  const timerbar = document.getElementById('timerbar');
+  const qFeedback = document.getElementById('qFeedback');
+
+  // ===== Entities =====
+  function resetGame(){
+    lives = 3; score = 0; solved = 0;
+    bullets = []; monsters = [];
+    ship = {x: W/2, y: H-50, vx:0, vy:0, speed:4, w:30, h:34, cooldown:0};
+    spawnWave();
+    updateHud();
+  }
+
+  function spawnWave(){
+    monsters = [];
+    const n = TOTAL_QUESTIONS; // fixed 10 questions/monsters
+    for(let i=0;i<n;i++){
+      monsters.push({
+        id: i+1,
+        x: randInt(40, W-40), y: randInt(40, 160),
+        vx: choice([-1,1])*(1+0.2), vy: 0.4,
+        r: 16 + Math.random()*8,
+        alive: true,
+        quizResolved: false
+      });
+    }
+  }
+
+  function updateHud(){
+    elLives.textContent = lives;
+    elScore.textContent = score;
+    elProgress.textContent = `${solved}/${TOTAL_QUESTIONS}`;
+  }
+
+  // ===== Input =====
+  window.addEventListener('keydown', e=>{ keys[e.key.toLowerCase()] = true; if(e.key===' ') e.preventDefault(); });
+  window.addEventListener('keyup',   e=>{ keys[e.key.toLowerCase()] = false; });
+
+  function handleInput(){
+    if(!running||quizActive) return;
+    ship.vx = (keys['arrowright']||keys['d']?1:0) - (keys['arrowleft']||keys['a']?1:0);
+    ship.vy = (keys['arrowdown']||keys['s']?1:0) - (keys['arrowup']||keys['w']?1:0);
+    ship.x += ship.vx*ship.speed;
+    ship.y += ship.vy*ship.speed;
+    ship.x = Math.max(20, Math.min(W-20, ship.x));
+    ship.y = Math.max(40, Math.min(H-20, ship.y));
+
+    // Shoot
+    if((keys[' ']||keys['enter']) && ship.cooldown<=0){
+      bullets.push({x: ship.x, y: ship.y-18, vy: -8, w:3, h:8});
+      ship.cooldown = 10; // frames
+    }
+    if(ship.cooldown>0) ship.cooldown--;
+  }
+
+  // ===== Game Loop =====
+  function loop(){
+    if(!running) return;
+    requestAnimationFrame(loop);
+    drawBg();
+    handleInput();
+    updateBullets();
+    updateMonsters();
+    drawShip();
+    drawBullets();
+    drawMonsters();
+    checkEnd();
+  }
+
+  function drawBg(){
+    ctx.clearRect(0,0,W,H);
+    // starfield trail
+    for(let i=0;i<60;i++){
+      const y = (Date.now()/25 + i*7)%H; const x = (i*53 + (Date.now()/12)%W)%W;
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  function drawShip(){
+    const {x,y} = ship;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.fillStyle = '#58e0ff';
+    ctx.beginPath();
+    ctx.moveTo(0,-16); ctx.lineTo(12,10); ctx.lineTo(-12,10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b1020'; ctx.fillRect(-4,-6,8,8);
+    ctx.fillStyle = '#f8c24e'; ctx.fillRect(-2,12,4,10);
+    ctx.restore();
+  }
+
+  function drawBullets(){
+    ctx.fillStyle = '#69f0ae';
+    bullets.forEach(b=>{ ctx.fillRect(b.x-1.5, b.y, b.w, b.h); });
+  }
+
+  function drawMonsters(){
+    monsters.forEach(m=>{
+      if(!m.alive) return;
+      ctx.save(); ctx.translate(m.x,m.y);
+      ctx.fillStyle = '#ff5d73';
+      ctx.beginPath(); ctx.arc(0,0,m.r,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0,-4,m.r*0.35,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#0b1020'; ctx.beginPath(); ctx.arc(0,-4,m.r*0.18,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('#'+m.id,0,m.r+14);
+      ctx.restore();
+    });
+  }
+
+  function updateBullets(){
+    bullets.forEach(b=> b.y += b.vy);
+    bullets = bullets.filter(b=> b.y>-20);
+  }
+
+  function updateMonsters(){
+    monsters.forEach(m=>{
+      if(!m.alive) return;
+      m.x += m.vx; m.y += m.vy * Math.sin(Date.now()/300 + m.id);
+      if(m.x < 20 || m.x > W-20) m.vx *= -1;
+    });
+
+    if(quizActive) return;
+    bullets.forEach(b=>{
+      monsters.forEach(m=>{
+        if(!m.alive) return;
+        const dx = b.x - m.x, dy = b.y - m.y;
+        if(Math.hypot(dx,dy) < m.r+6){
+          pendingQuiz = {monsterId: m.id, monsterRef: m};
+          openQuiz();
+          b.y = -9999;
+        }
+      });
+    });
+  }
+
+  function checkEnd(){
+    if(solved >= TOTAL_QUESTIONS){ winGame(); }
+  }
+
+  // ===== Quiz Generation =====
+  function openQuiz(){
+    if(!pendingQuiz) return;
+    quizActive = true;
+    const q = makeQuestion();
+    modal.classList.add('active');
+    qType.textContent = q.type;
+    document.getElementById('qMonster').textContent = pendingQuiz.monsterId;
+    qText.textContent = q.text;
+    qOptions.innerHTML = '';
+    const shuffled = shuffle(q.options);
+    shuffled.forEach((opt,i)=>{
+      const wrap = document.createElement('div'); wrap.className='opt';
+      wrap.innerHTML = `<label><input type="radio" name="ans" value="${opt.val}"> ${opt.label}</label>`;
+      qOptions.appendChild(wrap);
+    });
+    qFeedback.textContent = '';
+    modal.dataset.answer = JSON.stringify(q.answer);
+    startQuizTimer(180);
+  }
+
+  function startQuizTimer(sec){
+    quizTickLeft = sec;
+    qTicker.textContent = quizTickLeft;
+    elQTime.textContent = quizTickLeft+' dtk';
+    timerbar.style.transform = `scaleX(1)`;
+    if(quizTimer) clearInterval(quizTimer);
+    const total = sec;
+    quizTimer = setInterval(()=>{
+      quizTickLeft--; qTicker.textContent = quizTickLeft; elQTime.textContent = quizTickLeft+' dtk';
+      const p = Math.max(0, quizTickLeft/total);
+      timerbar.style.transform = `scaleX(${p})`;
+      if(quizTickLeft<=0){
+        clearInterval(quizTimer);
+        loseLifeForTimeout();
+      }
+    },1000);
+  }
+
+  function closeQuiz(){
+    modal.classList.remove('active');
+    quizActive = false;
+    elQTime.textContent = '—';
+  }
+
+  function loseLifeForTimeout(){
+    lives--; updateHud();
+    qFeedback.innerHTML = '<span class="bad">Waktu habis! Nyawa berkurang 1.</span>';
+    setTimeout(()=>{ closeQuiz(); if(lives<=0) gameOver(); }, 800);
+  }
+
+  function gameOver(){
+    running = false;
+    alert(`Game Over! Skor: ${score}
+Soal terselesaikan: ${solved}/${TOTAL_QUESTIONS}`);
+  }
+  function winGame(){
+    running = false;
+    alert(`Selesai! Kamu menuntaskan ${TOTAL_QUESTIONS} soal.
+Skor akhir: ${score}`);
+  }
+
+  function checkAnswer(){
+    const sel = document.querySelector('input[name="ans"]:checked');
+    if(!sel){ qFeedback.textContent = 'Pilih salah satu jawaban.'; return; }
+    const ans = JSON.parse(modal.dataset.answer);
+    const chosen = sel.value;
+    const correct = chosen === ans.val;
+    if(correct){
+      qFeedback.innerHTML = '<span class="good">Benar! Monster dimusnahkan.</span>';
+      if(pendingQuiz && pendingQuiz.monsterRef){ pendingQuiz.monsterRef.alive = false; }
+      score += 100; solved++; updateHud(); checkEnd();
+      clearInterval(quizTimer);
+      setTimeout(()=>{ closeQuiz(); }, 700);
+    }else{
+      qFeedback.innerHTML = '<span class="bad">Kurang tepat — coba lagi. (Nyawa hanya berkurang jika waktu habis)</span>';
+    }
+  }
+
+  document.getElementById('submitAns').addEventListener('click', checkAnswer);
+
+  // ===== Question Bank =====
+  function makeQuestion(){
+    const types = ['Translasi','Refleksi','Rotasi','Dilatasi'];
+    const t = choice(types);
+    const x = randInt(-5,5), y = randInt(-5,5);
+
+    if(t==='Translasi'){
+      const a = choice([-4,-3,-2,-1,1,2,3,4]);
+      const b = choice([-4,-3,-2,-1,1,2,3,4]);
+      const ax = x+a, ay = y+b;
+      const text = `Titik A(${x}, ${y}) ditranslasi oleh v = (${a}, ${b}). Koordinat A' adalah …`;
+      const options = distinctOptions([ax,ay], [ [x+a, y-b], [x-a, y+b], [x-b, y-a] ], true);
+      return {type:t, text, options: options.map(toOption), answer: toAnswer([ax,ay])};
+    }
+
+    if(t==='Refleksi'){
+      const axes = ['sumbu-X','sumbu-Y','titik O','garis y=x'];
+      const ax = choice(axes);
+      let rx, ry;
+      if(ax==='sumbu-X'){ rx = x; ry = -y; }
+      else if(ax==='sumbu-Y'){ rx = -x; ry = y; }
+      else if(ax==='titik O'){ rx = -x; ry = -y; }
+      else { rx = y; ry = x; }
+      const text = `Refleksikan titik B(${x}, ${y}) terhadap ${ax}. Koordinat B' adalah …`;
+      const options = distinctOptions([rx,ry], [ [x, y], [y, -x], [-y, x] ], true);
+      return {type:t, text, options: options.map(toOption), answer: toAnswer([rx,ry])};
+    }
+
+    if(t==='Rotasi'){
+      const angs = ['90° searah jarum jam','90° berlawanan jarum jam','180°'];
+      const ang = choice(angs);
+      let rx, ry;
+      if(ang==='90° searah jarum jam'){ rx = y; ry = -x; }
+      else if(ang==='90° berlawanan jarum jam'){ rx = -y; ry = x; }
+      else { rx = -x; ry = -y; }
+      const text = `Rotasikan titik C(${x}, ${y}) terhadap O sebesar ${ang}. Koordinat C' adalah …`;
+      const options = distinctOptions([rx,ry], [ [x,y], [y,x], [-y,-x] ], true);
+      return {type:t, text, options: options.map(toOption), answer: toAnswer([rx,ry])};
+    }
+
+    const ks = choice([2, 3, -1, 0.5]);
+    const rx = roundT(x*ks), ry = roundT(y*ks);
+    const text = `Dilatasi titik D(${x}, ${y}) dengan pusat O dan faktor skala k = ${ks}. Koordinat D' adalah …`;
+    const options = distinctOptions([rx,ry], [ [roundT(x/ks), roundT(y/ks)], [roundT(y*ks), roundT(x*ks)], [roundT(x*ks), roundT(-y*ks)] ], true);
+    return {type:'Dilatasi', text, options: options.map(toOption), answer: toAnswer([rx,ry])};
+  }
+
+  function roundT(v){ return Math.abs(v%1) < 1e-9 ? v : Math.round(v*100)/100; }
+  function toOption(pair){ return {label: `(${pair[0]}, ${pair[1]})`, val: JSON.stringify(pair)} }
+  function toAnswer(pair){ return {label: `(${pair[0]}, ${pair[1]})`, val: JSON.stringify(pair)} }
+
+  function distinctOptions(correct, distractors, needFour){
+    const set = new Map();
+    const key = (p)=>JSON.stringify(p);
+    set.set(key(correct), correct);
+    distractors.forEach(d=> set.set(key(d), d));
+    while(set.size < (needFour?4:3)){
+      const rnd = [randInt(-8,8), randInt(-8,8)];
+      set.set(key(rnd), rnd);
+    }
+    return shuffle([...set.values()]).slice(0,4);
+  }
+
+  // ===== Controls =====
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    resetGame(); running = true; loop();
+  });
+  window.addEventListener('keydown', (e)=>{
+    if(e.key===' ' && !running){ resetGame(); running=true; loop(); }
+  });
+
+  // Kickoff initial render
+  resetGame();
+  drawBg(); drawShip();
+</script>
+</body>
+</html>
